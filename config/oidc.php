@@ -49,7 +49,7 @@ return [
     'http_proxy' => env('OIDC_HTTP_PROXY'),
     'cert_path' => env('OIDC_CERT_PATH'),
     'verify' => env('OIDC_VERIFY', true),
-    'timeout' => env('OIDC_TIMEOUT', 0),
+    'timeout' => env('OIDC_TIMEOUT', 30),
 
     // Routes
     'redirect_path_after_login' => env('OIDC_REDIRECT_PATH_AFTER_LOGIN', '/'),

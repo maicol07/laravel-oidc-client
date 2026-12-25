@@ -25,15 +25,11 @@ use Override;
 
 class OIDCGuard extends SessionGuard
 {
-    private Client $oidc;
+    private ?Client $oidc = null;
 
     /** @var Dispatcher|null @phpstan-ignore-next-line */
     protected $events;
 
-    /**
-     * @throws BindingResolutionException
-     * @throws ConnectionException
-     */
     public function __construct(
         $name,
         OIDCUserProvider $provider,
@@ -42,7 +38,6 @@ class OIDCGuard extends SessionGuard
         ?Request $request = null,
     ) {
         parent::__construct($name, $provider, $session, $request);
-        $this->buildOIDCClient();
     }
 
     /**
@@ -87,11 +82,27 @@ class OIDCGuard extends SessionGuard
     }
 
     /**
+     * Built on first use: the client runs the discovery request in its constructor,
+     * while the guard is created on every request that checks the authentication.
+     *
+     * @throws BindingResolutionException
+     * @throws ConnectionException
+     */
+    private function client(): Client
+    {
+        if ($this->oidc === null) {
+            $this->buildOIDCClient();
+        }
+
+        return $this->oidc;
+    }
+
+    /**
      * @throws Exception
      */
     final public function getAuthorizationUrl(): string
     {
-        return $this->oidc->getAuthorizationUrl(config('oidc.authorization_endpoint_query_params'), csrf_token());
+        return $this->client()->getAuthorizationUrl(config('oidc.authorization_endpoint_query_params'), csrf_token());
     }
 
     /**
@@ -99,9 +110,9 @@ class OIDCGuard extends SessionGuard
      */
     final public function getUserInfo(): UserInfo
     {
-        $this->oidc->authenticate();
+        $this->client()->authenticate();
 
-        return $this->oidc->getUserInfo();
+        return $this->client()->getUserInfo();
     }
 
     /**
@@ -113,7 +124,7 @@ class OIDCGuard extends SessionGuard
 
         assert($this->provider instanceof OIDCUserProvider);
 
-        return $this->provider->retrieveByInfo($this->oidc->issuer, $user_info);
+        return $this->provider->retrieveByInfo($this->client()->issuer, $user_info);
     }
 
     #[Override]

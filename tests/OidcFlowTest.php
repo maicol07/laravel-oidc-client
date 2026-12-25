@@ -193,6 +193,14 @@ final class OidcFlowTest extends TestCase
         Event::assertNotDispatched(LoginWithOIDC::class);
     }
 
+    public function test_provider_is_not_contacted_until_it_is_needed(): void
+    {
+        // Nothing listens here, so the discovery request would fail.
+        config(['oidc.provider_url' => 'http://127.0.0.1:1']);
+
+        $this->assertTrue(auth()->guest());
+    }
+
     /** Replaces the client held by the guard, so that no identity provider is contacted. */
     private function fakeClient(UserInfo $info): void
     {
