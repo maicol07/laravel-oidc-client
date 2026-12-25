@@ -16,6 +16,7 @@ use Maicol07\OIDCClient\Models\OidcAuthMapping;
 use Maicol07\OIDCClient\Models\Traits\LogsInWithOidc;
 use Maicol07\OpenIDConnect\Client;
 use Maicol07\OpenIDConnect\UserInfo;
+use Orchestra\Testbench\Attributes\DefineEnvironment;
 use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionProperty;
 
@@ -199,6 +200,52 @@ final class OidcFlowTest extends TestCase
         config(['oidc.provider_url' => 'http://127.0.0.1:1']);
 
         $this->assertTrue(auth()->guest());
+    }
+
+    public function test_post_callback_passes_csrf_verification_and_keeps_the_session_token(): void
+    {
+        $this->fakeClient($this->userInfo(['email' => 'ada@corp.example']));
+        // Laravel skips the CSRF verification while running unit tests.
+        $this->app['env'] = 'production';
+
+        $token = null;
+        Event::listen(LoginWithOIDC::class, static function () use (&$token): void {
+            $token = session()->token();
+        });
+
+        $this->withSession(['_token' => 'csrf-token'])
+            ->post('/oidc/callback', ['code' => 'code', 'state' => 'state-from-request'])
+            ->assertRedirect('/home');
+        $this->app['env'] = 'testing';
+
+        $this->assertNotNull($token);
+        $this->assertNotSame('state-from-request', $token);
+    }
+
+    #[TestWith(['get', 'code'])]
+    #[TestWith(['post', 'code'])]
+    #[TestWith(['post', 'id_token'])]
+    public function test_callback_without_state_is_rejected(string $method, string $parameter): void
+    {
+        $this->fakeClient($this->userInfo(['email' => 'ada@corp.example']));
+
+        $this->call($method, '/oidc/callback', [$parameter => 'value'])->assertStatus(419);
+
+        $this->assertGuest();
+    }
+
+    #[DefineEnvironment('disableStateMiddleware')]
+    public function test_state_middleware_can_be_disabled(): void
+    {
+        $route = Route::getRoutes()->getByName('oidc.callback');
+
+        $this->assertSame(['web'], $route->gatherMiddleware());
+        $this->assertSame([], $route->excludedMiddleware());
+    }
+
+    protected function disableStateMiddleware($app): void
+    {
+        $app['config']->set('oidc.disable_state_middleware_for_post_callback', true);
     }
 
     /** Replaces the client held by the guard, so that no identity provider is contacted. */
