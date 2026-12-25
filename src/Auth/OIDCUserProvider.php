@@ -4,7 +4,6 @@
 
 namespace Maicol07\OIDCClient\Auth;
 
-use AssertionError;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Hashing\Hasher as HasherContract;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -26,11 +25,10 @@ class OIDCUserProvider extends EloquentUserProvider
     {
         /** @var class-string<Authenticatable> $user_class */
         $user_class = config('auth.providers.users.model');
-        try {
-            assert(in_array(LogsInWithOidc::class, class_uses($user_class), true));
-        } catch (AssertionError) {
-            throw new AssertionError('User model must use '.LogsInWithOidc::class);
-        }
+        assert(
+            in_array(LogsInWithOidc::class, class_uses($user_class), true),
+            'User model must use '.LogsInWithOidc::class
+        );
 
         session(['oidc_id_token' => $user_info->id_token]);
 
@@ -50,19 +48,17 @@ class OIDCUserProvider extends EloquentUserProvider
         // explicitly opted in via oidc.link_by_verified_email.
         $user = $mapping->exists ? $mapping->user : null;
 
+        if ($user === null
+            && $user_info->email !== null
+            && $user_info->email !== ''
+            && (bool) $user_info->email_verified
+            && config('oidc.link_by_verified_email', false)) {
+            $user = $user_class::where('email', $user_info->email)->first();
+        }
+
         if ($user === null) {
-            if ($user_info->email !== null
-                && $user_info->email !== ''
-                && (bool) $user_info->email_verified
-                && config('oidc.link_by_verified_email', false)) {
-                $user = $user_class::where('email', $user_info->email)->first();
-            }
-
-            $user ??= new $user_class(['email' => $user_info->email]);
-
-            if (! $user->exists) {
-                $user->email_verified_at = $user_info->email_verified ? now() : null;
-            }
+            $user = new $user_class(['email' => $user_info->email]);
+            $user->setAttribute('email_verified_at', $user_info->email_verified ? now() : null);
         }
 
         $user->mapOIDCUserinfo($issuer, $user_info, $mapping);
