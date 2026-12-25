@@ -8,6 +8,9 @@ use Maicol07\OpenIDConnect\UserInfo;
 
 trait LogsInWithOidc
 {
+    /** UserInfo of the current login. Declared so that Eloquent does not treat it as a column. */
+    public ?UserInfo $oidcUserInfo = null;
+
     public function oidcAuthMappings(): HasMany
     {
         return $this->hasMany(OidcAuthMapping::class);

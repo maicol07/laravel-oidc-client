@@ -161,6 +161,16 @@ final class OidcFlowTest extends TestCase
         $this->assertNull((new OIDCUserProvider)->retrieveByCredentials(['email' => 'ada@corp.example']));
     }
 
+    public function test_user_can_be_saved_after_being_resolved(): void
+    {
+        $info = $this->userInfo(['email' => 'ada@corp.example']);
+        $user = (new OIDCUserProvider)->retrieveByInfo('https://idp.example', $info);
+
+        $this->assertSame($info, $user->oidcUserInfo);
+        $this->assertTrue($user->update(['first_name' => 'Ada']));
+        $this->assertArrayNotHasKey('oidcUserInfo', $user->toArray());
+    }
+
     /** Replaces the client held by the guard, so that no identity provider is contacted. */
     private function fakeClient(UserInfo $info): void
     {
