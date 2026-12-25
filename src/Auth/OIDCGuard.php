@@ -18,6 +18,7 @@ use Maicol07\OpenIDConnect\Client;
 use Maicol07\OpenIDConnect\ClientAuthMethod;
 use Maicol07\OpenIDConnect\CodeChallengeMethod;
 use Maicol07\OpenIDConnect\JwtSigningAlgorithm;
+use Maicol07\OpenIDConnect\OIDCClientException;
 use Maicol07\OpenIDConnect\ResponseType;
 use Maicol07\OpenIDConnect\Scope;
 use Maicol07\OpenIDConnect\UserInfo;
@@ -69,7 +70,8 @@ class OIDCGuard extends SessionGuard
             revocation_endpoint: $config['revocation_endpoint'],
             jwks_endpoint: $config['jwks_endpoint'],
             jwt_audience: $config['jwt_audience'],
-            authorization_response_iss_parameter_supported: $config['authorization_response_iss_parameter_supported'],
+            // Verified by validateIssuer(): the client (4.0.4) rejects the matching issuer instead of the others.
+            authorization_response_iss_parameter_supported: false,
             token_endpoint_auth_methods_supported: array_map(static fn (string $method): ClientAuthMethod => ClientAuthMethod::from($method), array_filter($config['token_endpoint_auth_methods_supported'])),
             http_proxy: $config['http_proxy'],
             cert_path: $config['cert_path'],
@@ -110,6 +112,7 @@ class OIDCGuard extends SessionGuard
      */
     final public function getUserInfo(): UserInfo
     {
+        $this->validateIssuer();
         $this->client()->authenticate();
 
         return $this->client()->getUserInfo();
@@ -125,6 +128,22 @@ class OIDCGuard extends SessionGuard
         assert($this->provider instanceof OIDCUserProvider);
 
         return $this->provider->retrieveByInfo($this->client()->issuer, $user_info);
+    }
+
+    /**
+     * Protects against mix-up attacks (RFC 9207).
+     *
+     * @throws OIDCClientException
+     */
+    private function validateIssuer(): void
+    {
+        $request = request();
+
+        if (config('oidc.authorization_response_iss_parameter_supported')
+            && $request->hasAny(['error', 'code', 'id_token'])
+            && $request->input('iss') !== $this->client()->issuer) {
+            throw new OIDCClientException('Error: validation of iss response parameter failed');
+        }
     }
 
     #[Override]

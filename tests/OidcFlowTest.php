@@ -248,6 +248,20 @@ final class OidcFlowTest extends TestCase
         $app['config']->set('oidc.disable_state_middleware_for_post_callback', true);
     }
 
+    #[TestWith(['https://idp.example', true])]
+    #[TestWith(['https://evil.example', false])]
+    #[TestWith([null, false])]
+    public function test_callback_accepts_only_the_expected_issuer(?string $iss, bool $accepted): void
+    {
+        config(['oidc.authorization_response_iss_parameter_supported' => true]);
+        $this->fakeClient($this->userInfo(['email' => 'ada@corp.example']));
+
+        $this->get('/oidc/callback?'.http_build_query(['code' => 'code', 'state' => 'state', 'iss' => $iss]))
+            ->assertStatus($accepted ? 302 : 500);
+
+        $this->assertSame($accepted, auth()->check());
+    }
+
     /** Replaces the client held by the guard, so that no identity provider is contacted. */
     private function fakeClient(UserInfo $info): void
     {
