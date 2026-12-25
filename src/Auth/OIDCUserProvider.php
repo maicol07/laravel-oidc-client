@@ -29,7 +29,7 @@ class OIDCUserProvider extends EloquentUserProvider
         /** @var class-string<Authenticatable> $user_class */
         $user_class = config('auth.providers.users.model');
         assert(
-            in_array(LogsInWithOidc::class, class_uses($user_class), true),
+            in_array(LogsInWithOidc::class, class_uses_recursive($user_class), true),
             'User model must use '.LogsInWithOidc::class
         );
 

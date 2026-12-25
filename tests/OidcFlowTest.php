@@ -171,6 +171,16 @@ final class OidcFlowTest extends TestCase
         $this->assertArrayNotHasKey('oidcUserInfo', $user->toArray());
     }
 
+    public function test_trait_inherited_from_a_parent_model_is_accepted(): void
+    {
+        $child = new class extends User {};
+        config(['auth.providers.users.model' => $child::class]);
+
+        $user = (new OIDCUserProvider)->retrieveByInfo('https://idp.example', $this->userInfo(['email' => 'ada@corp.example']));
+
+        $this->assertInstanceOf($child::class, $user);
+    }
+
     /** Replaces the client held by the guard, so that no identity provider is contacted. */
     private function fakeClient(UserInfo $info): void
     {
