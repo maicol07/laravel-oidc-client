@@ -52,6 +52,9 @@ class OIDCController extends Controller
 
     final public function logout(Request $request): RedirectResponse
     {
+        // The route answers to GET, so it has no CSRF token.
+        abort_if($request->header('Sec-Fetch-Site') === 'cross-site', Response::HTTP_FORBIDDEN);
+
         $this->guard()->logout();
 
         $request->session()->invalidate();

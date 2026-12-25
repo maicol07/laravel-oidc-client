@@ -262,6 +262,17 @@ final class OidcFlowTest extends TestCase
         $this->assertSame($accepted, auth()->check());
     }
 
+    public function test_logout_triggered_by_another_site_is_rejected(): void
+    {
+        $this->actingAs(User::create(['email' => 'ada@corp.example']));
+
+        $this->get('/oidc/logout', ['Sec-Fetch-Site' => 'cross-site'])->assertForbidden();
+        $this->assertAuthenticated();
+
+        $this->get('/oidc/logout', ['Sec-Fetch-Site' => 'same-origin'])->assertRedirect('/bye');
+        $this->assertGuest();
+    }
+
     /** Replaces the client held by the guard, so that no identity provider is contacted. */
     private function fakeClient(UserInfo $info): void
     {
