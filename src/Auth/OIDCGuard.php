@@ -119,6 +119,15 @@ class OIDCGuard extends SessionGuard
     #[Override]
     protected function fireLoginEvent($user, $remember = false): void
     {
-        $this->events?->dispatch(new LoginWithOIDC($this->name, $user, $remember, $user->oidcUserInfo ?? $this->getUserInfo()));
+        $user_info = $user->oidcUserInfo ?? null;
+
+        // Not an OIDC login, e.g. Auth::login(): asking for the UserInfo would redirect to the provider.
+        if ($user_info === null) {
+            parent::fireLoginEvent($user, $remember);
+
+            return;
+        }
+
+        $this->events?->dispatch(new LoginWithOIDC($this->name, $user, $remember, $user_info));
     }
 }

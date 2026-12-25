@@ -3,6 +3,7 @@
 namespace Maicol07\OIDCClient\Tests;
 
 use AssertionError;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -179,6 +180,17 @@ final class OidcFlowTest extends TestCase
         $user = (new OIDCUserProvider)->retrieveByInfo('https://idp.example', $this->userInfo(['email' => 'ada@corp.example']));
 
         $this->assertInstanceOf($child::class, $user);
+    }
+
+    public function test_login_outside_the_callback_does_not_contact_the_provider(): void
+    {
+        Event::fake([Login::class, LoginWithOIDC::class]);
+        $this->fakeClient($this->userInfo([]));
+
+        auth()->login(User::create(['email' => 'ada@corp.example']));
+
+        Event::assertDispatched(Login::class);
+        Event::assertNotDispatched(LoginWithOIDC::class);
     }
 
     /** Replaces the client held by the guard, so that no identity provider is contacted. */
