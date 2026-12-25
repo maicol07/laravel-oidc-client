@@ -24,12 +24,13 @@ trait LogsInWithOidc
      */
     public function mapOIDCUserinfo(string $issuer, UserInfo $user_info, OidcAuthMapping $mapping): void
     {
-        $this->fill([config(
-            'oidc.user_creation_attributes', // TODO: Remove in next major release
-            static fn (string $issuer, UserInfo $user_info): array => [
+        // The default is not passed to config(), which would call the closure without arguments.
+        $attributes = config('oidc.user_creation_attributes') // TODO: Remove in next major release
+            ?? static fn (string $issuer, UserInfo $user_info): array => [
                 'first_name' => $user_info->given_name,
                 'last_name' => $user_info->family_name,
-            ]
-        )($issuer, $user_info, $mapping)]);
+            ];
+
+        $this->fill($attributes($issuer, $user_info, $mapping));
     }
 }
