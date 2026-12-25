@@ -44,9 +44,9 @@ You can set the following environment variables to adjust the package settings:
 - `OIDC_CLIENT_ID`: Client ID of your app. This is commonly provided by your OIDC provider.
 - `OIDC_CLIENT_SECRET`: Client secret of your app. This is commonly provided by your OIDC provider.
 - `OIDC_PROVIDER_URL`: URL of your OIDC provider. This is used if your provider supports OIDC Auto Discovery.
-- `OIDC_CALLBACK_ROUTE`: A path (with or without leading slash) to append to the provider name, to make the
+- `OIDC_ROUTE_CALLBACK`: A path (with or without leading slash) to append to the provider name, to make the
   callback route path. Defaults to `callback`
-  Example with the default values: `oidc/callback` (`oidc/` + `OIDC_CALLBACK_ROUTE_PATH`)
+  Example with the default values: `oidc/callback` (`OIDC_ROUTE_PREFIX` + `/` + `OIDC_ROUTE_CALLBACK`)
 - `OIDC_VERIFY`: Verify SSL when sending requests to the server. Defaults to `true`. (Optional: You can
   set `OIDC_CERT_PATH` to an SSL certificate path if you set this option to `false`)
 - `OIDC_HTTP_PROXY`: If you have a proxy, set it here.
@@ -56,7 +56,10 @@ You can set the following environment variables to adjust the package settings:
   a JSON object.
   Example of valid value: `{"response_type":"code"}`
 - `OIDC_DISABLE_STATE_MIDDLEWARE_FOR_POST_CALLBACK`: A boolean to disable the registration of the `OIDCStateMiddleware` middleware.  
-  This middleware rebuilds the session token held in the `state` parameter of a `POST` request to the `callback` route.
+  This middleware requires the `state` parameter on the `callback` route, which is excluded from Laravel's CSRF
+  verification because the `state` is verified instead. If you disable it, the CSRF verification applies again and `POST`
+  callbacks are rejected unless you exclude the route yourself.
+- `OIDC_TIMEOUT`: Timeout in seconds of the requests to the provider. Defaults to `30`. Set it to `0` to wait indefinitely.
 
 You can find other options to set and their env variables in `config/oidc.php`. Note that some options are not
 required (like endpoints) if you use OIDC auto discovery!
@@ -70,13 +73,12 @@ php artisan vendor:publish --provider="Maicol07\OIDCClient\OIDCServiceProvider"
 ## How to use
 
 Once everything is set up, you can replace your login system with a call to the route `route('oidc.login')`. For
-logouts, use the route `route('oidc.logout')`.
+logouts, use the route `route('oidc.logout')`. Logout requests coming from another site are rejected.
 
 You can set the following environment variables to specify the routes/URLs you want your users to be redirected to upon
 successful authentication/logout: `OIDC_REDIRECT_PATH_AFTER_LOGIN` and `OIDC_REDIRECT_PATH_AFTER_LOGOUT`.
 
-You should add the `Maicol07\OIDCClient\Models\Traits\LogsInWithOidc` to your `User` model if you want to use the
-get the mapping relation.
+You must add the `Maicol07\OIDCClient\Models\Traits\LogsInWithOidc` trait to your `User` model.
 
 ### Customizing user mappings
 You can customize how the user information received from the OIDC provider is mapped to your `User` model by
@@ -85,7 +87,8 @@ Here's an example of how to do this:
 
 ```php
 use Maicol07\OIDCClient\Models\Traits\LogsInWithOidc;
-use Maicol07\OIDCClient\Models\OIDCUserinfo;
+use Maicol07\OIDCClient\Models\OidcAuthMapping;
+use Maicol07\OpenIDConnect\UserInfo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -108,8 +111,8 @@ class User extends Authenticatable
     public function mapOIDCUserinfo(string $issuer, UserInfo $user_info, OidcAuthMapping $mapping): void
     {
         // Custom mapping logic here
-        $this->name = $user_info->get('name', $this->name);
-        $this->email = $user_info->get('email', $this->email);
+        $this->name = $user_info->attrs()->get('name', $this->name);
+        $this->email = $user_info->attrs()->get('email', $this->email);
         // Add more mappings as needed
     }
 }
