@@ -5,11 +5,14 @@
 namespace Maicol07\OIDCClient\Auth;
 
 use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Contracts\Hashing\Hasher as HasherContract;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Maicol07\OIDCClient\Models\OidcAuthMapping;
 use Maicol07\OIDCClient\Models\Traits\LogsInWithOidc;
 use Maicol07\OpenIDConnect\UserInfo;
+use Override;
+use SensitiveParameter;
 
 class OIDCUserProvider extends EloquentUserProvider
 {
@@ -73,21 +76,22 @@ class OIDCUserProvider extends EloquentUserProvider
         return $user;
     }
 
-    #[\Override]
+    #[Override]
     final public function retrieveByCredentials(array $credentials): ?Authenticatable
     {
         return null;
     }
 
-    #[\Override]
-    final public function validateCredentials(\Illuminate\Contracts\Auth\Authenticatable $user, array $credentials): bool
+    #[Override]
+    final public function validateCredentials(AuthenticatableContract $user, array $credentials): bool
     {
         return true;
     }
 
+    #[Override]
     public function rehashPasswordIfRequired(
-        \Illuminate\Contracts\Auth\Authenticatable $user,
-        #[\SensitiveParameter] array $credentials,
+        AuthenticatableContract $user,
+        #[SensitiveParameter] array $credentials,
         bool $force = false
     ): void {}
 }

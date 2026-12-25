@@ -36,7 +36,7 @@ class OIDCController extends Controller
     /**
      * @throws Exception
      */
-    final public function callback(Request $request): ?RedirectResponse
+    final public function callback(Request $request): RedirectResponse
     {
         $user = $this->guard()->generateUser();
 

@@ -21,6 +21,7 @@ use Maicol07\OpenIDConnect\JwtSigningAlgorithm;
 use Maicol07\OpenIDConnect\ResponseType;
 use Maicol07\OpenIDConnect\Scope;
 use Maicol07\OpenIDConnect\UserInfo;
+use Override;
 
 class OIDCGuard extends SessionGuard
 {
@@ -108,15 +109,14 @@ class OIDCGuard extends SessionGuard
      */
     final public function generateUser(?UserInfo $user_info = null): User
     {
-        if ($user_info === null) {
-            $user_info = $this->getUserInfo();
-        }
+        $user_info ??= $this->getUserInfo();
 
         assert($this->provider instanceof OIDCUserProvider);
 
-        return $this->provider->retrieveByInfo($this->oidc->issuer ?? $this->oidc->provider_url, $user_info);
+        return $this->provider->retrieveByInfo($this->oidc->issuer, $user_info);
     }
 
+    #[Override]
     protected function fireLoginEvent($user, $remember = false): void
     {
         $this->events?->dispatch(new LoginWithOIDC($this->name, $user, $remember, $user->oidcUserInfo ?? $this->getUserInfo()));
